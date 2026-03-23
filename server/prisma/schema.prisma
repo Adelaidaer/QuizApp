@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(uuid())
+  login         String        @unique
+  nickname      String
+  passwordHash  String        @map("password_hash")
+  role          Role          @default(player)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  quizzes       Quiz[]
+  attempts      QuizAttempt[]
+
+  @@map("users")
+}
+
+enum Role {
+  player
+  organizer
+  admin
+}
+
+model Quiz {
+  id          String        @id @default(uuid())
+  title       String
+  description String?
+  imageUrl    String?       @map("image_url")
+  password      String?
+  passingScore  Int?          @map("passing_score")
+  creatorId   String        @map("creator_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  creator     User          @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  questions   Question[]
+  attempts    QuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model Question {
+  id          String       @id @default(uuid())
+  quizId      String       @map("quiz_id")
+  type        QuestionType
+  text        String
+  imageUrl    String?      @map("image_url")
+  timeLimit   Int?         @map("time_limit")
+  orderIndex  Int          @default(0) @map("order_index")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers     Answer[]
+  userAnswers UserAnswer[]
+
+  @@map("questions")
+}
+
+enum QuestionType {
+  single
+  multiple
+  text
+  match
+}
+
+model Answer {
+  id          String   @id @default(uuid())
+  questionId  String   @map("question_id")
+  text        String
+  isCorrect   Boolean  @default(false) @map("is_correct")
+
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("answers")
+}
+
+model QuizAttempt {
+  id          String       @id @default(uuid())
+  quizId      String       @map("quiz_id")
+  userId      String       @map("user_id")
+  score       Int          @default(0)
+  totalQ      Int          @default(0) @map("total_questions")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAnswers UserAnswer[]
+
+  @@map("quiz_attempts")
+}
+
+model UserAnswer {
+  id          String      @id @default(uuid())
+  attemptId   String      @map("attempt_id")
+  questionId  String      @map("question_id")
+  answer      String?     // JSON string
+  isCorrect   Boolean     @default(false) @map("is_correct")
+
+  attempt     QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("user_answers")
+}
